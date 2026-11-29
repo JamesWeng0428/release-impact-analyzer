@@ -50,6 +50,16 @@ def load_documents(path: Path) -> list[dict]:
     return list(load_reviews(path).values())
 
 
+def keyword_ranking(query: str, term_sets: list[set[str]]) -> list[tuple[int, float]]:
+    terms = set(ria.tokenize(query))
+    ranked = []
+    for doc_id, tokens in enumerate(term_sets):
+        score = len(terms & tokens)
+        if score:
+            ranked.append((doc_id, float(score)))
+    return sorted(ranked, key=lambda hit: (-hit[1], hit[0]))
+
+
 class ReviewSearch:
     def __init__(self, reviews: list[dict]):
         self.documents = []
@@ -85,10 +95,7 @@ class ReviewSearch:
         if k == 0:
             return []
         if system == "keyword":
-            terms = set(ria.tokenize(query))
-            ranked = [(doc, float(len(terms & tokens)))
-                      for doc, tokens in enumerate(self.term_sets) if terms & tokens]
-            ranked.sort(key=lambda hit: (-hit[1], hit[0]))
+            ranked = keyword_ranking(query, self.term_sets)
         else:
             effective = expand_query(query) if system == "bm25_expanded" else query
             # Filter AFTER global scoring, BEFORE truncation. Thus a version

@@ -13,10 +13,16 @@ after an app update. This project:
 2. **Tracks** keyword-labeled connectivity complaints across Garmin Connect
    app versions, flags changes, and checks later releases for evidence of
    recovery. These are review trends, not proof of a device-firmware bug or fix.
-3. **Evaluates** keyword overlap, BM25 and BM25 with fixed query expansion on
-   frozen query-review pools. AI relevance labels cover all development and test
-   pairs; independent human validation is still pending. Topic modeling is
-   future work.
+3. **Evaluates** keyword overlap and the C++ BM25 engine on Cranfield using
+   the collection's existing relevance judgments. The Garmin review analysis
+   shows how the software works on a real release.
+
+## Project write-up and demo
+
+- [Final report draft](docs/final-report.md): methods, results, case study, and limitations in simple English.
+- [Demo script](docs/demo-script.md): spoken narration, commands, local setup, and a public offline alternative.
+
+The report and tutorial pair the Cranfield benchmark with the Garmin 5.21.1 case.
 
 ## Layout
 
@@ -30,7 +36,7 @@ python/        pybind11 bindings, used by the evaluation scripts
 crawler/       data collection (Python, standard library only)
 analysis/      per-release analysis of the collected data
 retrieval/     metadata-preserving search through the C++ Python bindings
-evaluation/    queries, blind annotation pools and ranking metrics
+evaluation/    Cranfield benchmark, Garmin pilot, and ranking metrics
 ```
 
 ## Build and test
@@ -79,13 +85,27 @@ run the bindings.
 
 ## Search and retrieval evaluation
 
-Run these commands from the project root after building `build-py`:
+After building the Python bindings, run the complete Cranfield comparison offline:
 
 ```bash
-PYTHONPATH=build-py python3 -m retrieval.search "bluetooth disconnect" --top-k 5
-PYTHONPATH=build-py python3 -m retrieval.search "sync" --version 5.21.1 --system bm25_expanded --json
+PYTHONPATH=build-py python -m evaluation.cranfield
+```
+
+The command indexes 1,400 documents, ranks results for 225 queries and scores
+them against the bundled judgments. Mean NDCG@10 is **0.1978** for keyword
+overlap and **0.3344** for BM25. Add `--json` to inspect individual queries.
+The [evaluation notes](evaluation/README.md) describe the dataset and metrics.
+
+After building `build-py`, try the six synthetic reviews included in the repository:
+
+```bash
+PYTHONPATH=build-py python3 -m retrieval.search "sync" --reviews examples/retrieval_reviews.jsonl --top-k 3
+PYTHONPATH=build-py python3 -m retrieval.search "sync" --reviews examples/retrieval_reviews.jsonl --version 5.21.1 --system bm25_expanded --json
 PYTHONPATH=build-py python3 -m pytest -q crawler analysis retrieval evaluation
 ```
+
+The first query finds “Sync failed.” Expansion also finds “Syncing broken.”
+After [collecting App Store reviews](#data), omit `--reviews` to search your local corpus.
 
 Search returns the original review text and metadata. The `--version` filter
 means **app version**, not device firmware. BM25 scores use the entire collection
@@ -130,7 +150,7 @@ The collector alone permits a missing destination on its first run. Failed
 collection leaves the previous dataset intact; review and release writes use
 atomic replacement. Run only one collector per output file at a time.
 
-## Reproduce metrics and measure performance
+## Garmin pilot and search performance
 
 Published AI evaluation metrics now reproduce from a fresh clone, without
 native bindings, network access or the private review corpus:
@@ -157,7 +177,7 @@ See [the measured local baseline](evaluation/performance_baseline.md).
 CI verifies correctness and runs the benchmark as a smoke check; machine-specific
 latency/memory thresholds are not enforced on shared runners.
 
-## Prepare a new retrieval experiment
+## Optional Garmin relevance study
 
 ### Label one review at a time
 
@@ -199,8 +219,8 @@ python3 -m evaluation.retrieval score --split test --report evaluation/workspace
 The query set has 8 development and 16 test queries. Preparation pools the top
 10 results from each of three methods and hides ranks and system names in the
 annotation sheet. Scoring requires all pooled pairs for the selected split to
-be judged; blank labels are not treated as irrelevant. The separate human
-annotation sheet remains blank. AI judgments with rationales are available for
+be judged; blank labels are not treated as irrelevant. The pilot stores AI
+judgments separately from any personal annotation progress. Rationales are available for
 all 433 pooled pairs, with development, test and combined reports:
 
 ```bash
@@ -301,9 +321,9 @@ Join the labels to `data/appstore_reviews.jsonl` using its `id` field.
 - [x] Input/error handling, offline end-to-end tests and network-failure tests
 - [x] Public frozen-ranking metric reproduction and CI checks
 - [x] Latency/peak-RSS benchmark with explicit measurement scope
-- [ ] Human relevance judgments + final held-out comparison
+- [x] Automatic Cranfield comparison using existing relevance judgments
 - [ ] Topic modeling + per-release issue trends
-- [ ] Independent human quality validation and calibrated performance budgets
+- [ ] Calibrated performance budgets
 
 ## Fix verification
 

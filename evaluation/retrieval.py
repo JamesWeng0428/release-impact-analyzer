@@ -105,19 +105,20 @@ def prepare(reviews: Path, queries_path: Path, out: Path, depth: int = 10) -> di
 
 
 def precision_at(ranked: list[str], labels: dict[str, int], k: int = 5) -> float:
-    """Unfilled ranks count as nonrelevant; grades 1 and 2 count as relevant."""
+    """Count positive grades as relevant and leave unfilled ranks in the denominator."""
     if k < 1:
         raise ValueError("k must be positive")
     return sum(labels[doc] > 0 for doc in ranked[:k]) / k
 
 
-def ndcg_at(ranked: list[str], labels: dict[str, int], k: int = 10) -> float:
-    """Exponential gain (2**grade - 1), normalized over the judged pool."""
+def ndcg_at(ranked: list[str], labels: dict[str, int], k: int = 10, *,
+            linear_gain: bool = False) -> float:
+    """Normalize against all supplied labels. Garmin uses exponential gain."""
     if k < 1:
         raise ValueError("k must be positive")
 
     def dcg(grades):
-        return sum((2**grade - 1) / math.log2(rank + 2)
+        return sum((grade if linear_gain else 2**grade - 1) / math.log2(rank + 2)
                    for rank, grade in enumerate(grades))
 
     ideal = dcg(sorted(labels.values(), reverse=True)[:k])

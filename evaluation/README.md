@@ -1,5 +1,41 @@
 # Retrieval evaluation
 
+## Cranfield benchmark
+
+After building the Python bindings, run from the repository root:
+
+```bash
+PYTHONPATH=build-py python -m evaluation.cranfield
+```
+
+Each run builds the index, searches all 225 queries and scores the top 10 hits.
+Add `--json` for per-query scores. All inputs ship in
+[`cranfield.zip`](cranfield.zip). It contains the three CS410 MP1 line-format
+files as supplied. The original Cranfield 1400 collection is hosted by the
+[University of Glasgow](https://ir.dcs.gla.ac.uk/resources/test_collections/cran/).
+
+Document IDs are zero-based line numbers, including two empty documents.
+Query IDs start at 1. The course copy contains 1,612 judgments. It omits the
+original −1 entries and maps each original positive grade to `5 - grade`,
+so 4 is the strongest match. The evaluator uses the course grades directly.
+
+Both methods use the project's tokenizer. Keyword overlap counts distinct
+shared terms. BM25 uses the same C++ implementation and defaults as review
+search (`k1=1.2`, `b=0.75`). Equal scores use ascending document ID. Garmin
+query expansion uses app-specific terms and is evaluated in the pilot below.
+
+| Method | NDCG@10 | P@10 |
+|---|---:|---:|
+| Keyword overlap | 0.1978 | 0.1276 |
+| BM25 | 0.3344 | 0.2160 |
+
+The course's linear-gain NDCG uses `grade / log2(rank + 1)` with ranks starting
+at 1. Its ideal ranking uses all supplied judgments for the query. P@10 counts
+positive grades among the first ten hits and divides by ten. Unjudged hits and
+missing ranks contribute zero. Each query has equal weight in the means.
+
+## Supplementary Garmin pilot
+
 This evaluates **query-document relevance**. `connectivity_holdout.csv` evaluates
 the separate connectivity complaint classifier; those binary labels are not
 reused as relevance judgments.
@@ -74,10 +110,11 @@ method decisions. Freeze those decisions before inspecting test judgments. If a
 method changes, re-pool the candidates before scoring it. Do not tune to the
 test results and then describe them as an untouched held-out comparison.
 
-For final project results, use human judgments and report who judged them.
-Have a second person independently judge a subset when feasible, record
-disagreements and explain how they were resolved. AI labels can support an
-explicitly identified pilot; they are not independent human ground truth.
+The current project report uses these AI judgments as an explicitly identified
+pilot; they are not independent human ground truth. Independent human judgments
+remain future validation work. When available, report who judged the reviews,
+have a second person independently judge a subset, and explain how disagreements
+were resolved.
 
 ## Score
 
@@ -217,5 +254,5 @@ python3 -m evaluation.retrieval score --judgments evaluation/relevance_ai_all.cs
 ```
 
 The full per-query results are in `ai_test_report.json` and
-`ai_all_report.json`. The default `workspace/judgments.csv` remains blank for
-independent human annotation; no AI label has been recorded as human.
+`ai_all_report.json`. A fresh workspace starts with a blank annotation sheet.
+Any later human judgments stay separate from these saved AI labels.
