@@ -16,7 +16,7 @@ import json
 import math
 from functools import lru_cache
 
-from analysis.regression import detect_changes, validate_analysis
+from analysis.regression import detect_changes
 from analysis.release_timeline import build_timeline
 from analysis.inputs import add_input_arguments, load_inputs
 
@@ -89,39 +89,47 @@ def verify_fixes(
     alpha: float = 0.05,
     recovery_margin: float = 0.10,
 ) -> dict:
-    """Analyze every later release up to (excluding) the next regression.
+    """Return the recovery report for releases after each regression."""
+    _, recovery = analyze_changes_and_recovery(
+        rows, window, min_reviews, min_delta, alpha, recovery_margin
+    )
+    return recovery
+
+
+def analyze_changes_and_recovery(
+    rows: list[dict], window: int, min_reviews: int, min_delta: float,
+    alpha: float, recovery_margin: float,
+) -> tuple[list[dict], dict]:
+    """Test each eligible release, then assess recovery after each regression.
 
     Rows must have unique versions in release order, as in build_timeline().
     Low-sample rows remain visible but do not enter tests or pooled baselines.
     The baseline is frozen at the versions preceding each regression.
     """
-    validate_analysis(rows, window, min_reviews, min_delta, alpha)
+    changes = detect_changes(rows, window, min_reviews, min_delta, alpha)
     if type(recovery_margin) not in (int, float) or not 0 <= recovery_margin <= 1:
         raise ValueError("recovery_margin must be between 0 and 1")
 
+    regressions = [change for change in changes if change["verdict"] == "regression"]
     eligible = [r for r in rows if r["reviews"] >= min_reviews]
-    regressions = [
-        t for t in detect_changes(rows, window, min_reviews, min_delta, alpha)
-        if t["verdict"] == "regression"
-    ]
-    # Count the whole possible family BEFORE selecting flagged regressions.
-    # Bonferroni does not require independent intervals. Each group has two
-    # endpoints; alpha / groups is the total error budget for that interval.
-    groups = len(eligible) + max(0, len(eligible) - window)
+    # Count every eligible version and every tested baseline for the Bonferroni
+    # correction, even when a release shows no regression.
+    confidence_groups = len(eligible) + len(changes)
     report = {
         "parameters": {
             "window": window, "min_reviews": min_reviews, "min_delta": min_delta,
             "alpha": alpha, "recovery_margin": recovery_margin,
         },
-        "confidence_groups": groups,
+        "confidence_groups": confidence_groups,
         "regressions": regressions,
         "comparisons": [],
     }
     if not regressions:
-        return report
+        return changes, report
 
+    interval_alpha = alpha / confidence_groups
     intervals = {
-        r["version"]: exact_interval(r["complaints"], r["reviews"], alpha / groups)
+        r["version"]: exact_interval(r["complaints"], r["reviews"], interval_alpha)
         for r in eligible
     }
     by_version = {r["version"]: r for r in rows}
@@ -129,35 +137,37 @@ def verify_fixes(
     for index, regression in enumerate(regressions):
         version = regression["version"]
         baseline = [by_version[v] for v in regression["baseline_versions"]]
-        bk = sum(r["complaints"] for r in baseline)
-        bn = sum(r["reviews"] for r in baseline)
-        baseline_ci = exact_interval(bk, bn, alpha / groups)
+        baseline_complaints = sum(row["complaints"] for row in baseline)
+        baseline_reviews = sum(row["reviews"] for row in baseline)
+        baseline_rate = baseline_complaints / baseline_reviews
+        baseline_ci = exact_interval(baseline_complaints, baseline_reviews, interval_alpha)
         stop = (
             positions[regressions[index + 1]["version"]]
             if index + 1 < len(regressions) else len(rows)
         )
         for row in rows[positions[version] + 1 : stop]:
-            n, k = row["reviews"], row["complaints"]
-            rate = k / n if n else None
+            reviews = row["reviews"]
+            complaints = row["complaints"]
+            rate = complaints / reviews if reviews else None
             comparison = {
                 "regression_version": version,
                 "version": row["version"],
                 "release_date": row["release_date"],
-                "reviews": n, "complaints": k, "rate": rate,
+                "reviews": reviews, "complaints": complaints, "rate": rate,
                 "regression_reviews": regression["reviews"],
                 "regression_complaints": regression["complaints"],
                 "regression_rate": regression["rate"],
                 "baseline_versions": regression["baseline_versions"],
-                "baseline_reviews": bn, "baseline_complaints": bk,
-                "baseline_rate": bk / bn,
+                "baseline_reviews": baseline_reviews, "baseline_complaints": baseline_complaints,
+                "baseline_rate": baseline_rate,
                 "drop": regression["rate"] - rate if rate is not None else None,
-                "baseline_delta": rate - bk / bn if rate is not None else None,
+                "baseline_delta": rate - baseline_rate if rate is not None else None,
                 "drop_ci": None, "baseline_delta_ci": None,
                 "improvement_supported": False,
                 "baseline_status": "insufficient_data",
                 "verdict": "insufficient_data",
             }
-            if n >= min_reviews:
+            if reviews >= min_reviews:
                 candidate_ci = intervals[row["version"]]
                 drop_ci = _difference_interval(intervals[version], candidate_ci)
                 baseline_delta_ci = _difference_interval(candidate_ci, baseline_ci)
@@ -185,7 +195,7 @@ def verify_fixes(
                     improvement_supported=improved, baseline_status=status, verdict=verdict,
                 )
             report["comparisons"].append(comparison)
-    return report
+    return changes, report
 
 
 def format_report(report: dict) -> str:

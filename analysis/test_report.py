@@ -2,11 +2,12 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+from unittest.mock import patch
 
 import pytest
 
 from analysis.report import generate_report, main, markdown
-from analysis.regression import detect_changes
+from analysis.regression import detect_changes, fisher_one_sided
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,6 +50,14 @@ def test_complete_report_detects_spike_recovery_and_preserves_denominators(scena
         for evidence in row["evidence"]:
             assert {k: v for k, v in evidence.items() if k != "kind"} == source[evidence["id"]]
     assert "recovery_supported" in markdown(report)
+
+
+def test_report_runs_one_pair_of_fisher_tests_per_version(scenario):
+    with patch("analysis.regression.fisher_one_sided", wraps=fisher_one_sided) as fisher:
+        report = generate_report(*scenario)
+
+    assert report["tested_versions"] == 2
+    assert fisher.call_count == 2 * report["tested_versions"]
 
 
 def test_cli_end_to_end_offline(scenario, tmp_path):

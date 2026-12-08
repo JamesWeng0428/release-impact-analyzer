@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 import tempfile
 
-from analysis.fix_verification import format_report as format_recovery, verify_fixes
+from analysis.fix_verification import analyze_changes_and_recovery, format_report as format_recovery
 from analysis.inputs import add_input_arguments, load_inputs, release_path
-from analysis.regression import detect_changes, format_tests
+from analysis.regression import format_tests
 from analysis.release_timeline import build_timeline, format_table, is_connectivity_complaint
 
 LIMITATIONS = [
@@ -28,8 +28,9 @@ def generate_report(reviews_path: Path, releases_path: Path | None = None, *,
     resolved = release_path(releases_path)
     reviews, releases = load_inputs(reviews_path, resolved)
     rows = build_timeline(reviews, releases)
-    recovery = verify_fixes(rows, window, min_reviews, min_delta, alpha, recovery_margin)
-    tests = detect_changes(rows, window, min_reviews, min_delta, alpha)
+    changes, recovery = analyze_changes_and_recovery(
+        rows, window, min_reviews, min_delta, alpha, recovery_margin
+    )
     by_version = {}
     for review in sorted(reviews, key=lambda r: r["id"]):
         bucket = by_version.setdefault(review["app_version"], {"complaint": [], "other": []})
@@ -48,14 +49,14 @@ def generate_report(reviews_path: Path, releases_path: Path | None = None, *,
 
     return {
         "schema_version": 1,
-        "status": "analyzed" if tests else "insufficient_comparable_versions",
+        "status": "analyzed" if changes else "insufficient_comparable_versions",
         "sources": {"reviews": source(reviews_path),
                     "releases": source(resolved) if resolved is not None else None},
         "review_count": len(reviews), "version_count": len(rows),
-        "tested_versions": len(tests),
+        "tested_versions": len(changes),
         "parameters": {**recovery["parameters"], "evidence_per_kind": evidence_per_kind},
         "label_method": "connectivity_keyword_v1",
-        "timeline": timeline, "changes": tests, "recovery": recovery,
+        "timeline": timeline, "changes": changes, "recovery": recovery,
         "limitations": LIMITATIONS,
     }
 

@@ -98,22 +98,29 @@ def detect_changes(
     tests = []
     for i in range(window, len(rows)):
         row, baseline = rows[i], rows[i - window : i]
-        k, n = row["complaints"], row["reviews"]
-        bk = sum(b["complaints"] for b in baseline)
-        bn = sum(b["reviews"] for b in baseline)
+        complaints = row["complaints"]
+        reviews = row["reviews"]
+        baseline_complaints = sum(release["complaints"] for release in baseline)
+        baseline_reviews = sum(release["reviews"] for release in baseline)
+        rate = complaints / reviews
+        baseline_rate = baseline_complaints / baseline_reviews
         tests.append(
             {
                 "version": row["version"],
                 "release_date": row["release_date"],
-                "reviews": n,
-                "complaints": k,
-                "rate": k / n,
-                "ci": wilson_interval(k, n),
-                "baseline_versions": [b["version"] for b in baseline],
-                "baseline_rate": bk / bn,
-                "delta": k / n - bk / bn,
-                "p_regression": fisher_one_sided(k, n, bk, bn, "greater"),
-                "p_improvement": fisher_one_sided(k, n, bk, bn, "less"),
+                "reviews": reviews,
+                "complaints": complaints,
+                "rate": rate,
+                "ci": wilson_interval(complaints, reviews),
+                "baseline_versions": [release["version"] for release in baseline],
+                "baseline_rate": baseline_rate,
+                "delta": rate - baseline_rate,
+                "p_regression": fisher_one_sided(
+                    complaints, reviews, baseline_complaints, baseline_reviews, "greater"
+                ),
+                "p_improvement": fisher_one_sided(
+                    complaints, reviews, baseline_complaints, baseline_reviews, "less"
+                ),
             }
         )
 
