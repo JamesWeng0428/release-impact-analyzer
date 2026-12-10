@@ -22,6 +22,8 @@ after an app update. This project:
 The [project report](docs/final-report.md) covers the methods, Cranfield benchmark,
 and Garmin Connect 5.21.1 case study.
 
+[Watch the recorded software demo (5:06) on Illinois Media Space](https://mediaspace.illinois.edu/media/t/1_gnmtqx3x).
+
 After [building the Python module](#build-and-test), run `make demo` and press
 Enter to advance. The demo uses the local Garmin review snapshot when available
 and falls back to the bundled synthetic reviews in a fresh clone.
