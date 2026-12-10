@@ -20,7 +20,11 @@ after an app update. This project:
 ## Project write-up and demo
 
 - [Final report draft](docs/final-report.md): methods, results, case study, and limitations in simple English.
-- [Demo script](docs/demo-script.md): spoken narration, commands, local setup, and a public offline alternative.
+- [Demo script](docs/demo-script.md) pairs spoken narration with each screen.
+
+After [building the Python module](#build-and-test), run `make demo` and press
+Enter to advance. The demo uses the local Garmin review snapshot when available
+and falls back to the bundled synthetic reviews in a fresh clone.
 
 The report and tutorial pair the Cranfield benchmark with the Garmin 5.21.1 case.
 
