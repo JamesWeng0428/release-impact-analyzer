@@ -7,6 +7,9 @@ __pycache__/
 .venv/
 .DS_Store
 
+# Recording notes stay local.
+/docs/demo-script.md
+
 # Crawled forum posts and changelogs stay local.
 data/
 

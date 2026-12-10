@@ -96,7 +96,7 @@ PYTHONPATH=build-py python -m evaluation.cranfield
 
 This rebuilds the Cranfield index in memory, runs the queries and prints the table in Section 5. Passing `--json` also prints per-query scores. For the supplementary Garmin pilot, `python -m evaluation.reproduce` verifies and scores the saved rankings. Repeating that pilot's original search requires the local Garmin snapshot.
 
-The repository also includes a small synthetic corpus for offline search and analysis. Its release report correctly says there are too few comparable versions. It demonstrates the workflow, but cannot reproduce the real-data regression case. Installation and build instructions are in the main README; the demo script gives the presentation commands.
+The repository also includes a small synthetic corpus for offline search and analysis. Its release report correctly says there are too few comparable versions. It demonstrates the workflow, but cannot reproduce the real-data regression case. The main README gives the build instructions and shows how to run `make demo`.
 
 ## 8. Limitations and next steps
 
@@ -118,6 +118,5 @@ I used the Codex AI assistant to help with implementation, tests, documentation,
 - [Measured performance baseline](../evaluation/performance_baseline.md)
 - [Release report implementation](../analysis/report.py) and [regression implementation](../analysis/regression.py)
 - [Recovery analysis implementation](../analysis/fix_verification.py)
-- [Demo script](demo-script.md)
 
-The real review corpus and generated reports are local files excluded from Git. The case-study figures can be regenerated with the local-data command in the demo script.
+The real review corpus and generated reports are local files excluded from Git. With the local Garmin review snapshot, run `python -m analysis.report` from the repository root to regenerate the case-study figures.
